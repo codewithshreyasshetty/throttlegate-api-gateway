@@ -1,0 +1,5 @@
+[
+  {"client_id": "alice", "method": "GET", "path": "/v1/products/1"},
+  {"client_id": "alice", "method": "POST", "path": "/v1/orders", "body": "order-1", "idempotency_key": "idem-1"},
+  {"client_id": "burst-bot", "method": "GET", "path": "/v1/search?q=shoes"}
+]
