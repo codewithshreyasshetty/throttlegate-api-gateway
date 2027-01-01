@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThrottleGate — API Gateway Core</title>
+<style>
+  :root{--bg:#0b1020;--card:#141b33;--ink:#e8ecf8;--muted:#9aa7c7;--accent:#ffb020;--good:#2ee6a8;--bad:#ff5d73}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#24306b,var(--bg));color:var(--ink)}
+  main{max-width:960px;margin:0 auto;padding:48px 20px 64px}
+  h1{font-size:2.6rem;margin:0} h1 span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:1.1rem;line-height:1.6;max-width:720px}
+  .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:28px 0;font-family:ui-monospace,monospace;font-size:.9rem}
+  .step{background:var(--card);border:1px solid #2a3560;border-radius:10px;padding:8px 12px}
+  .step b{color:var(--accent)} .arrow{color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:28px 0}
+  .card{background:var(--card);border:1px solid #2a3560;border-radius:14px;padding:18px}
+  .num{font-size:1.9rem;font-weight:800;color:var(--good)} .num.amber{color:var(--accent)} .num.red{color:var(--bad)}
+  .lbl{color:var(--muted);margin-top:4px;line-height:1.45}
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
+  th,td{text-align:left;padding:12px 16px;border-bottom:1px solid #232c52} th{color:var(--accent)}
+  code{background:#0d1330;padding:2px 7px;border-radius:6px}
+  a{color:var(--accent)} footer{color:var(--muted);margin-top:36px;line-height:1.6}
+</style>
+</head>
+<body>
+<main>
+  <h1>Throttle<span>Gate</span></h1>
+  <p class="sub">A production-shaped API gateway core in pure Python: the defences that sit in front of a
+  backend so traffic spikes, retry storms and upstream outages don't take the service down with them.
+  Cheap rejections first — a cached or replayed response never burns rate-limit budget twice.</p>
+
+  <div class="flow">
+    <span class="step"><b>auth</b> 401</span><span class="arrow">→</span>
+    <span class="step"><b>idempotency</b> replay/409</span><span class="arrow">→</span>
+    <span class="step"><b>rate limit</b> 429</span><span class="arrow">→</span>
+    <span class="step"><b>cache</b> hit</span><span class="arrow">→</span>
+    <span class="step"><b>circuit breaker</b> 503</span><span class="arrow">→</span>
+    <span class="step"><b>upstream</b> 200/502</span>
+  </div>
+
+  <h2>Measured load test — 20,000 requests, 200 clients, one upstream outage</h2>
+  <div class="grid">
+    <div class="card"><div class="num">92.1%</div><div class="lbl">of requests never reached the upstream (1,571 calls of 20,000)</div></div>
+    <div class="card"><div class="num">99.75%</div><div class="lbl">cache hit rate on hot paths (16,462 hits / 41 misses)</div></div>
+    <div class="card"><div class="num amber">908</div><div class="lbl">burst requests throttled with 429 + Retry-After</div></div>
+    <div class="card"><div class="num red">376</div><div class="lbl">requests failed fast (503) during the outage instead of queueing on a dead service — then the breaker recovered</div></div>
+    <div class="card"><div class="num">86</div><div class="lbl">duplicate writes replayed by idempotency keys, 0 double-executions</div></div>
+    <div class="card"><div class="num">0.013 ms</div><div class="lbl">p99 gateway latency (p50 0.005 ms)</div></div>
+  </div>
+
+  <table>
+    <tr><th>Component</th><th>Behaviour</th></tr>
+    <tr><td>API-key auth</td><td>Keys stored only as SHA-256 hashes, constant-time compare</td></tr>
+    <tr><td>Token-bucket limiter</td><td>Per-client plans, bounded burst, exact Retry-After</td></tr>
+    <tr><td>LRU + TTL cache</td><td>Bounded, eviction + expiry accounting, GETs only</td></tr>
+    <tr><td>Circuit breaker</td><td>Trips after 5 failures, half-open probe recovery</td></tr>
+    <tr><td>Idempotency store</td><td>Safe retries replay; payload mismatch is a 409</td></tr>
+    <tr><td>Bounded priority queue</td><td>Load shedding keeps memory bounded under spikes</td></tr>
+  </table>
+
+  <footer>
+    Run it: <code>python3 -m unittest discover -s tests</code> (18 tests) ·
+    <code>python3 src/loadtest.py</code> reproduces every number above.<br>
+    Source: <a href="https://github.com/codewithshreyasshetty/throttlegate-api-gateway">github.com/codewithshreyasshetty/throttlegate-api-gateway</a>
+  </footer>
+</main>
+</body>
+</html>
